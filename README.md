@@ -60,7 +60,7 @@ flipplay-api/
 ## Instalasi dan Konfigurasi Backend
 
 ```bash
-git clone https://github.com/ilhamantonikawijaya1gmailcom-spec/flipplay.git flipplay-api
+git clone https://github.com/IlhamAntonika/flipplay.git flipplay-api
 cd flipplay-api
 composer install
 cp .env.example .env
