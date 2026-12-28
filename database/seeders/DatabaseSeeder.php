@@ -39,5 +39,7 @@ class DatabaseSeeder extends Seeder
                 'description' => 'Serial misteri fiktif untuk latihan API FlipPlay.',
             ]
         );
+
+        $this->call(CreatorSeeder::class);
     }
 }

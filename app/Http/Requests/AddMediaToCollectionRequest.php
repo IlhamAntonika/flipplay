@@ -8,7 +8,7 @@ class AddMediaToCollectionRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true; // Hanya untuk kebutuhan demo Modul 4.
+        return true; // Token dan kepemilikan koleksi diperiksa pada middleware/controller.
     }
 
     public function rules(): array

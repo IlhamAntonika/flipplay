@@ -12,17 +12,24 @@ use Illuminate\Support\Facades\DB;
 
 class CollectionController extends Controller
 {
-    public function index(User $user): UserResource
+    public function index(User $user): UserResource|JsonResponse
     {
+        if (! $this->canManage($user)) {
+            return $this->forbiddenResponse();
+        }
+
         return new UserResource($user->load('media'));
     }
 
     // Aksi non-CRUD: menautkan Media dengan User melalui media_user.
     public function store(AddMediaToCollectionRequest $request, User $user): JsonResponse
     {
+        if (! $this->canManage($user)) {
+            return $this->forbiddenResponse();
+        }
+
         $mediaId = (int) $request->validated('media_id');
 
-        // Lock per-user menjaga pengecekan duplikat dan attach tetap atomik.
         return DB::transaction(function () use ($user, $mediaId): JsonResponse {
             $lockedUser = User::query()->lockForUpdate()->findOrFail($user->getKey());
 
@@ -44,6 +51,10 @@ class CollectionController extends Controller
     // Aksi non-CRUD: melepas relasi Media dari koleksi tanpa menghapus Media.
     public function destroy(User $user, Media $media): JsonResponse
     {
+        if (! $this->canManage($user)) {
+            return $this->forbiddenResponse();
+        }
+
         return DB::transaction(function () use ($user, $media): JsonResponse {
             $lockedUser = User::query()->lockForUpdate()->findOrFail($user->getKey());
 
@@ -59,5 +70,20 @@ class CollectionController extends Controller
                 ->additional(['message' => 'Media berhasil dihapus dari koleksi.'])
                 ->response();
         });
+    }
+
+    private function canManage(User $user): bool
+    {
+        $currentUser = auth('api')->user();
+
+        return $currentUser
+            && ($currentUser->role === 'creator' || $currentUser->getKey() === $user->getKey());
+    }
+
+    private function forbiddenResponse(): JsonResponse
+    {
+        return response()->json([
+            'message' => 'Anda hanya dapat mengelola koleksi milik sendiri.',
+        ], 403);
     }
 }

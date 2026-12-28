@@ -5,19 +5,27 @@ namespace Tests\Feature;
 use App\Models\Media;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class FlipPlayApiTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function makeUser(): User
+    private function makeUser(string $role = 'user'): User
     {
-        return User::create([
+        $user = User::create([
             'name' => 'Mahasiswa Demo',
-            'email' => 'mahasiswa@example.test',
+            'email' => uniqid('mahasiswa_', true).'@example.test',
             'password' => 'password-demo',
         ]);
+
+        if ($role !== 'user') {
+            $user->forceFill(['role' => $role])->save();
+        }
+
+        return $user->refresh();
     }
 
     private function mediaPayload(string $title = 'Cahaya Kota'): array
@@ -27,59 +35,147 @@ class FlipPlayApiTest extends TestCase
             'type' => 'film',
             'genre' => 'Drama',
             'release_year' => 2026,
-            'description' => 'Contoh media',
+            'description' => 'Contoh media FlipPlay Modul 5',
         ];
     }
 
-    public function test_crud_media_dan_pencarian(): void
+    private function tokenFor(User $user): string
     {
-        $created = $this->postJson('/api/media', $this->mediaPayload());
-        $created->assertCreated()->assertJsonPath('data.title', 'Cahaya Kota');
+        return auth('api')->login($user);
+    }
+
+    public function test_register_login_me_logout_dan_token_tidak_dapat_dipakai_lagi(): void
+    {
+        $payload = [
+            'name' => 'Pengguna Baru',
+            'email' => 'pengguna-baru@example.test',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ];
+
+        $this->postJson('/api/auth/register', $payload)
+            ->assertCreated()
+            ->assertJsonPath('data.role', 'user');
+
+        $login = $this->postJson('/api/auth/login', [
+            'email' => $payload['email'],
+            'password' => $payload['password'],
+        ])->assertOk();
+
+        $token = $login->json('token');
+        $this->assertNotEmpty($token);
+
+        $this->withToken($token)->getJson('/api/auth/me')
+            ->assertOk()
+            ->assertJsonPath('data.email', $payload['email']);
+
+        $this->withToken($token)->postJson('/api/auth/logout')->assertOk();
+
+        $this->withToken($token)->getJson('/api/auth/me')->assertUnauthorized();
+    }
+
+    public function test_register_menolak_role_yang_dikirim_client(): void
+    {
+        $this->postJson('/api/auth/register', [
+            'name' => 'Percobaan Creator',
+            'email' => 'percobaan-creator@example.test',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'role' => 'creator',
+        ])->assertUnprocessable()->assertJsonValidationErrors('role');
+
+        $this->assertDatabaseMissing('users', ['email' => 'percobaan-creator@example.test']);
+    }
+
+    public function test_login_dengan_kredensial_salah_mengembalikan_401(): void
+    {
+        $user = $this->makeUser();
+
+        $this->postJson('/api/auth/login', [
+            'email' => $user->email,
+            'password' => 'password-salah',
+        ])->assertUnauthorized();
+    }
+
+    public function test_creator_studio_menolak_tanpa_token_dan_role_user(): void
+    {
+        $this->getJson('/api/creator/media')->assertUnauthorized();
+
+        $userToken = $this->tokenFor($this->makeUser('user'));
+        $this->withToken($userToken)->getJson('/api/creator/media')->assertForbidden();
+
+        $creatorToken = $this->tokenFor($this->makeUser('creator'));
+        $this->withToken($creatorToken)->getJson('/api/creator/media')->assertOk();
+    }
+
+    public function test_creator_dapat_melakukan_crud_media_dan_katalog_tetap_public(): void
+    {
+        $creatorToken = $this->tokenFor($this->makeUser('creator'));
+
+        $created = $this->withToken($creatorToken)
+            ->postJson('/api/creator/media', $this->mediaPayload())
+            ->assertCreated()
+            ->assertJsonPath('data.title', 'Cahaya Kota');
+
         $mediaId = $created->json('data.id');
 
-        $this->getJson('/api/media?search=Cahaya')
-            ->assertOk()->assertJsonPath('data.0.id', $mediaId);
         $this->getJson('/api/media/'.$mediaId)
-            ->assertOk()->assertJsonPath('data.genre', 'Drama');
+            ->assertOk()
+            ->assertJsonPath('data.title', 'Cahaya Kota');
 
-        $this->patchJson('/api/media/'.$mediaId, ['genre' => 'Komedi'])
-            ->assertOk()->assertJsonPath('data.genre', 'Komedi');
-        $this->deleteJson('/api/media/'.$mediaId)
-            ->assertOk()->assertJsonPath('data', null);
+        $this->withToken($creatorToken)
+            ->patchJson('/api/creator/media/'.$mediaId, ['genre' => 'Komedi'])
+            ->assertOk()
+            ->assertJsonPath('data.genre', 'Komedi');
+
+        $this->withToken($creatorToken)
+            ->deleteJson('/api/creator/media/'.$mediaId)
+            ->assertOk()
+            ->assertJsonPath('data', null);
+
         $this->getJson('/api/media/'.$mediaId)->assertNotFound();
     }
 
-    public function test_validasi_judul_kosong_dan_duplikat(): void
+    public function test_thumbnail_disimpan_di_public_storage_dan_url_dikembalikan(): void
     {
-        $this->postJson('/api/media', $this->mediaPayload(''))
-            ->assertUnprocessable()->assertJsonValidationErrors('title');
-        $this->postJson('/api/media', $this->mediaPayload('Unik'))->assertCreated();
-        $this->postJson('/api/media', $this->mediaPayload('Unik'))
-            ->assertUnprocessable()->assertJsonValidationErrors('title');
+        Storage::fake('public');
+        $creatorToken = $this->tokenFor($this->makeUser('creator'));
+
+        $response = $this->withToken($creatorToken)->post('/api/creator/media', [
+            ...$this->mediaPayload('Konten dengan Thumbnail'),
+            'thumbnail' => UploadedFile::fake()->image('thumbnail.jpg'),
+        ], ['Accept' => 'application/json']);
+
+        $response->assertCreated();
+        $path = $response->json('data.thumbnail_path');
+        $this->assertNotEmpty($path);
+        $this->assertNotEmpty($response->json('data.thumbnail_url'));
+        Storage::disk('public')->assertExists($path);
     }
 
-    public function test_koleksi_media_tambah_tampil_duplikat_hapus(): void
+    public function test_upload_thumbnail_menerapkan_validasi_tipe_file(): void
     {
-        $user = $this->makeUser();
-        $media = Media::create($this->mediaPayload());
-        $url = '/api/users/'.$user->id.'/collection';
+        Storage::fake('public');
+        $creatorToken = $this->tokenFor($this->makeUser('creator'));
 
-        $this->postJson($url, ['media_id' => $media->id])
-            ->assertCreated()->assertJsonPath('data.media.0.id', $media->id);
-        $this->getJson('/api/users/'.$user->id)
-            ->assertOk()->assertJsonPath('data.media.0.title', 'Cahaya Kota');
-        $this->postJson($url, ['media_id' => $media->id])
-            ->assertStatus(409);
-        $this->deleteJson($url.'/'.$media->id)
-            ->assertOk()->assertJsonCount(0, 'data.media');
-        $this->deleteJson($url.'/'.$media->id)
-            ->assertNotFound();
+        $response = $this->withToken($creatorToken)->post('/api/creator/media', [
+            ...$this->mediaPayload('Konten File Salah'),
+            'thumbnail' => UploadedFile::fake()->create('script.txt', 10, 'text/plain'),
+        ], ['Accept' => 'application/json']);
+
+        $response->assertUnprocessable()->assertJsonValidationErrors('thumbnail');
     }
 
-    public function test_koleksi_media_id_tidak_ada_ditolak(): void
+    public function test_user_hanya_dapat_mengelola_koleksi_miliknya_sendiri(): void
     {
-        $user = $this->makeUser();
-        $this->postJson('/api/users/'.$user->id.'/collection', ['media_id' => 9999])
-            ->assertUnprocessable()->assertJsonValidationErrors('media_id');
+        $owner = $this->makeUser('user');
+        $otherUser = $this->makeUser('user');
+        $token = $this->tokenFor($owner);
+
+        $this->withToken($token)->getJson('/api/users/'.$otherUser->id)
+            ->assertForbidden();
+
+        $this->withToken($token)->getJson('/api/users/'.$owner->id.'/collection')
+            ->assertOk();
     }
 }

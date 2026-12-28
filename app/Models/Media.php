@@ -15,6 +15,7 @@ class Media extends Model
         'genre',
         'release_year',
         'description',
+        'thumbnail_path',
     ];
 
     protected function casts(): array
