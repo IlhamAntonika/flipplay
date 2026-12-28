@@ -84,6 +84,19 @@ Remove-Item "storage\app\public\media\thumbnails\*" -Force -ErrorAction Silently
 > `migrate:fresh` menghapus seluruh data. Jangan jalankan jika ada data Modul 4
 > yang ingin dipertahankan.
 
+Catatan katalog anime: `migrate:fresh --seed` menjalankan
+`DatabaseSeeder` → `AnimeMediaSeeder` → `php artisan anime:sync`, yang
+mengunduh 12 anime terpopuler dari AniList ke tabel `media` beserta posternya
+(`storage\app\public\media\anime`). Proses ini membutuhkan internet; jika
+offline, seeding tetap selesai tetapi tabel `media` kosong — jalankan ulang
+`php artisan anime:sync` saat online. Sinkronisasi bersifat idempoten dan
+tidak membuat duplikat judul.
+
+Poster anime hasil sinkronisasi **tidak** ikut terhapus oleh
+`Remove-Item ...\media\thumbnails\*` (folder berbeda). Katalog anime di Beranda
+(hero reel, Trending, Katalog Anime) selalu live dari AniList, sedangkan
+Library FlipPlay, Koleksi Saya, dan Creator Studio memakai database.
+
 ### Menyalakan ulang setelah laptop shutdown
 
 1. Buka **Laragon**, klik **Start All**, tunggu MySQL hijau (port `3306`).

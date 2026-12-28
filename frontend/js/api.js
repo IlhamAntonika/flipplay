@@ -4,6 +4,7 @@ function handleExpiredSession() {
     localStorage.removeItem('token');
     localStorage.removeItem('userRole');
     localStorage.removeItem('userName');
+    localStorage.removeItem('userId');
     if (!window.location.pathname.endsWith('/login.html') && !window.location.pathname.endsWith('login.html')) {
         sessionStorage.setItem('flashMessage', 'Sesi berakhir atau token tidak valid. Silakan login kembali.');
         window.location.href = 'login.html';
@@ -41,6 +42,17 @@ async function apiFetch(endpoint, options = {}) {
 
 function getResourceData(result) {
     return result && Object.prototype.hasOwnProperty.call(result, 'data') ? result.data : result;
+}
+
+// Mengembalikan ID pengguna aktif dari localStorage atau dari GET /auth/me (JWT existing).
+async function getCurrentUserId() {
+    const cached = localStorage.getItem('userId');
+    if (cached) return cached;
+    const me = await apiFetch('/auth/me');
+    const user = getResourceData(me);
+    if (!user || !user.id) throw new Error('Tidak dapat membaca profil pengguna.');
+    localStorage.setItem('userId', String(user.id));
+    return String(user.id);
 }
 
 function showValidationErrors(form, errors) {

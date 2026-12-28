@@ -3,44 +3,280 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FlipPlay - Temukan Hiburanmu</title>
+    <meta name="description" content="FlipPlay — katalog eksplorasi anime langsung dari AniList, plus library media internal dengan koleksi pribadi dan Creator Studio.">
+    <meta name="theme-color" content="#0a0a0b">
+    <title>FlipPlay — Jelajahi Katalog Anime &amp; Media</title>
+    <script>try{if(localStorage.getItem('flipplay-theme')==='light')document.documentElement.dataset.theme='light';}catch(e){}</script>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230a0a0b'/%3E%3Crect x='6' y='6' width='8' height='8' fill='%233a5cff'/%3E%3Cpath d='M17 6h9v4h-5v4h4v4h-4v8h-4z' fill='%23ecece8'/%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://graphql.anilist.co">
+    <link rel="preconnect" href="https://s4.anilist.co">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter+Tight:wght@400;500;600;700;800&display=swap">
     <link rel="stylesheet" href="css/style.css">
 </head>
-<body>
-    <header class="topbar">
-        <a class="brand" href="index.html">Flip<span>Play</span></a>
-        <nav id="navigation">
-            <a href="index.html">Beranda</a>
-            <a id="creator-menu" class="hidden" href="creator.html">Creator Studio</a>
-            <a id="login-menu" href="login.html">Login</a>
-            <a id="register-menu" href="register.html">Daftar</a>
-            <button id="logout-button" class="link-button hidden" type="button">Logout</button>
+<body class="page-home">
+    <div class="grain" aria-hidden="true"></div>
+
+    <header class="site-header" id="site-header">
+        <div class="shell header-inner">
+            <a class="brand" href="index.html" aria-label="FlipPlay — Beranda">
+                <span class="brand-name"><span class="brand-mark" aria-hidden="true"></span>Flip<b>Play</b></span>
+                <span class="brand-sub label">Katalog Anime &amp; Media</span>
+            </a>
+            <div class="header-status">
+                <span class="label">Live dari AniList</span>
+                <span class="label header-clock" id="header-clock">00.00.00 WIB</span>
+            </div>
+            <div class="header-toggles">
+                <button class="theme-toggle label" id="theme-toggle" type="button" aria-label="Ganti tema terang atau gelap" aria-pressed="false">
+                    <span class="theme-toggle-box" aria-hidden="true"></span>
+                    <span id="theme-toggle-text">Lights off</span>
+                </button>
+            </div>
+            <div class="header-actions">
+                <a class="header-link label" href="#anime-catalog">Anime</a>
+                <a class="header-link label" href="#library">Library</a>
+                <button class="nav-toggle" id="nav-toggle" type="button" aria-label="Buka menu navigasi" aria-expanded="false" aria-controls="primary-nav">
+                    <span class="nav-toggle-label label">Menu</span>
+                    <span class="nav-toggle-bars" aria-hidden="true"><i></i><i></i></span>
+                </button>
+            </div>
+        </div>
+        <div class="nav-backdrop" id="nav-backdrop" aria-hidden="true"></div>
+        <nav class="nav-panel" id="primary-nav" aria-label="Navigasi utama">
+            <div class="shell nav-panel-head">
+                <p class="label">Menu / FlipPlay</p>
+                <p class="label" id="nav-user"></p>
+            </div>
+            <div class="shell nav-panel-inner">
+                <ol class="nav-list">
+                    <li><a class="nav-item is-active" href="index.html" aria-current="page"><span class="nav-num label">01</span>Beranda</a></li>
+                    <li><a class="nav-item" href="index.html#anime-catalog"><span class="nav-num label">02</span>Katalog Anime</a></li>
+                    <li><a class="nav-item" href="index.html#library"><span class="nav-num label">03</span>Library Media</a></li>
+                    <li><a class="nav-item hidden" id="collection-menu" href="collection.html"><span class="nav-num label">04</span>Koleksi Saya</a></li>
+                    <li><a class="nav-item hidden" id="creator-menu" href="creator.html"><span class="nav-num label">05</span>Creator Studio</a></li>
+                    <li><a class="nav-item" id="login-menu" href="login.html"><span class="nav-num label">06</span>Login</a></li>
+                    <li><a class="nav-item" id="register-menu" href="register.html"><span class="nav-num label">07</span>Daftar</a></li>
+                    <li><button class="nav-item nav-item--button hidden" id="logout-button" type="button"><span class="nav-num label">08</span>Logout</button></li>
+                </ol>
+                <div class="nav-panel-foot">
+                    <p class="label">Data anime: AniList GraphQL · tanpa API key</p>
+                    <p class="label">Media internal: Laravel REST API</p>
+                </div>
+            </div>
         </nav>
     </header>
-    <main class="container">
-        <section class="hero">
-            <p class="eyebrow">YOUR ENTERTAINMENT SPACE</p>
-            <h1>Temukan tontonan dan hiburan favoritmu.</h1>
-            <p>Jelajahi koleksi film, series, game, dan musik di FlipPlay.</p>
-            <div class="hero-actions">
-                <a class="button" href="#catalog">Jelajahi Konten</a>
-                <a class="button button-outline" href="register.html">Buat Akun</a>
+
+    <main id="main">
+        <div class="hero-scroll" id="hero-scroll">
+        <section class="hero-reel is-loading" id="hero" aria-labelledby="hero-title">
+            <div class="hero-dust-wrap" aria-hidden="true">
+                <canvas class="hero-dust" id="hero-dust"></canvas>
+            </div>
+            <div class="hero-word" id="hero-word" aria-hidden="true">
+                <div class="hero-word-track" id="hero-word-track"></div>
+            </div>
+
+            <div class="hero-loader" aria-hidden="true">
+                <p class="label">Memuat anime unggulan dari AniList</p>
+                <span class="loader-bar"></span>
+            </div>
+
+            <div class="shell hero-grid">
+                <aside class="hero-index-panel" aria-label="Daftar anime trending">
+                    <p class="label hero-panel-title">Index · Trending</p>
+                    <ol class="hero-index-list" id="hero-index-list"></ol>
+                </aside>
+
+                <div class="hero-center">
+                    <div class="reel-stage" id="reel-stage">
+                        <div class="reel" id="reel" aria-live="polite"></div>
+                        <span class="reel-tag reel-tag--tl label" id="reel-tag-genre"></span>
+                        <span class="reel-tag reel-tag--tr label" id="reel-tag-format"></span>
+                        <span class="reel-tag reel-tag--bl label" id="reel-tag-index"></span>
+                        <span class="reel-tag reel-tag--br label" id="reel-tag-score"></span>
+                    </div>
+                    <div class="hero-arrows">
+                        <button class="rail-btn" id="reel-prev" type="button" aria-label="Anime sebelumnya">↑</button>
+                        <button class="rail-btn" id="reel-next" type="button" aria-label="Anime berikutnya">↓</button>
+                    </div>
+                </div>
+
+                <div class="hero-info-panel">
+                    <div class="hero-info-copy">
+                        <p class="label" id="hero-eyebrow">Trending #1 · Anime unggulan</p>
+                        <h1 class="hero-title" id="hero-title">Memuat anime unggulan…</h1>
+                        <p class="hero-alt" id="hero-alt"></p>
+                        <div class="hero-meta" id="hero-meta">
+                            <span class="meta-pill" id="hero-score">★ —</span>
+                            <span class="meta-pill" id="hero-year">—</span>
+                            <span class="meta-pill" id="hero-episodes">—</span>
+                            <span class="meta-pill" id="hero-status">—</span>
+                            <span class="meta-pill" id="hero-format">—</span>
+                        </div>
+                        <div class="hero-genres" id="hero-genres"></div>
+                        <p class="hero-desc" id="hero-description">Mengambil data anime terbaru dari AniList…</p>
+                    </div>
+                    <div class="hero-actions">
+                        <a class="cta-btn" id="hero-detail" href="#anime-catalog">
+                            <span class="cta-text">
+                                <b>Lihat Detail</b>
+                                <small id="hero-cta-sub">AniList · live</small>
+                            </span>
+                            <span class="cta-arrow" aria-hidden="true">→</span>
+                        </a>
+                        <div class="hero-secondary-row">
+                            <a class="hero-link label" href="#anime-catalog">Jelajahi Katalog ↓</a>
+                            <a class="btn btn--ghost btn--sm" id="hero-secondary" href="register.html">Buat Akun</a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="hero-error empty-state empty-state--error" id="hero-error">
+                    <strong>Data anime belum dapat dimuat</strong>
+                    <p id="hero-error-text"></p>
+                    <button class="btn btn--ghost btn--sm" id="hero-retry" type="button">Coba Lagi</button>
+                </div>
             </div>
         </section>
-        <section id="catalog" class="section">
-            <div class="section-heading">
-                <div><p class="eyebrow">FLIPPLAY CATALOG</p><h2>Katalog Konten</h2></div>
-                <button id="refresh-button" class="button button-outline" type="button">Muat Ulang</button>
+        </div>
+
+        <div class="ticker" aria-hidden="true">
+            <div class="ticker-track">
+                <span>ANIME INDEX</span><span>LIVE FROM ANILIST</span><span>FLIPPLAY</span><span>EXPLORE · SEARCH · DISCOVER</span>
+                <span>ANIME INDEX</span><span>LIVE FROM ANILIST</span><span>FLIPPLAY</span><span>EXPLORE · SEARCH · DISCOVER</span>
             </div>
-            <p id="status-message" class="status" role="status">Memuat konten...</p>
-            <div id="media-list" class="media-grid"></div>
-            <div id="pagination" class="pagination"></div>
+        </div>
+
+        <p class="shell home-status label" id="home-status" role="status" aria-live="polite">Menghubungi AniList...</p>
+
+        <section class="section" id="trending" aria-labelledby="trending-title">
+            <div class="shell">
+                <div class="section-head">
+                    <div class="section-title-group">
+                        <span class="section-num label">01</span>
+                        <h2 class="section-title" id="trending-title">Trending</h2>
+                        <p class="section-sub label">Sedang banyak dibicarakan</p>
+                    </div>
+                    <div class="section-controls">
+                        <button class="rail-btn" type="button" data-rail-target="trending-track" data-rail-dir="-1" aria-label="Geser trending ke kiri">←</button>
+                        <button class="rail-btn" type="button" data-rail-target="trending-track" data-rail-dir="1" aria-label="Geser trending ke kanan">→</button>
+                    </div>
+                </div>
+                <div class="rail" id="trending-track" aria-live="polite"></div>
+            </div>
+        </section>
+
+        <section class="section section--explore" id="anime-catalog" aria-labelledby="explore-title">
+            <div class="shell">
+                <div class="section-head">
+                    <div class="section-title-group">
+                        <span class="section-num label">02</span>
+                        <h2 class="section-title" id="explore-title">Katalog Anime</h2>
+                        <p class="section-sub label">Search · filter genre · filter status · sorting</p>
+                    </div>
+                    <p class="section-count label" id="anime-count" role="status" aria-live="polite">Memuat...</p>
+                </div>
+
+                <form class="explore-form" id="anime-search-form" role="search">
+                    <div class="explore-search">
+                        <label class="label" for="anime-search-input">Cari judul anime</label>
+                        <div class="explore-search-row">
+                            <input type="search" id="anime-search-input" name="q" placeholder="Contoh: Frieren, One Piece, Attack on Titan..." maxlength="100" autocomplete="off">
+                            <button class="btn btn--accent" type="submit">Cari</button>
+                        </div>
+                    </div>
+                    <div class="explore-filters">
+                        <label class="field field--inline">
+                            <span class="label">Genre</span>
+                            <select id="anime-genre">
+                                <option value="">Semua Genre</option>
+                            </select>
+                        </label>
+                        <label class="field field--inline">
+                            <span class="label">Status</span>
+                            <select id="anime-status">
+                                <option value="">Semua Status</option>
+                                <option value="RELEASING">Tayang</option>
+                                <option value="FINISHED">Selesai</option>
+                                <option value="NOT_YET_RELEASED">Akan Datang</option>
+                                <option value="HIATUS">Hiatus</option>
+                            </select>
+                        </label>
+                        <label class="field field--inline">
+                            <span class="label">Urutkan</span>
+                            <select id="anime-sort">
+                                <option value="POPULARITY_DESC">Paling Populer</option>
+                                <option value="SCORE_DESC">Rating Tertinggi</option>
+                                <option value="TRENDING_DESC">Sedang Trending</option>
+                                <option value="START_DATE_DESC">Terbaru</option>
+                                <option value="TITLE_ROMAJI">Judul A–Z</option>
+                            </select>
+                        </label>
+                        <button class="btn btn--ghost btn--sm" id="anime-reset" type="button">Reset</button>
+                    </div>
+                    <div class="genre-strip">
+                        <span class="label">Genre populer</span>
+                        <div class="genre-chips" id="genre-chips"></div>
+                    </div>
+                </form>
+
+                <p class="status label" id="anime-status-message" role="status" aria-live="polite"></p>
+                <div class="anime-grid" id="anime-grid" aria-live="polite"></div>
+                <div class="pagination" id="anime-pagination"></div>
+            </div>
+        </section>
+
+        <section class="section section--library" id="library" aria-labelledby="library-title">
+            <div class="shell">
+                <div class="section-head">
+                    <div class="section-title-group">
+                        <span class="section-num label">03</span>
+                        <h2 class="section-title" id="library-title">Library FlipPlay</h2>
+                        <p class="section-sub label">Media internal dari database Laravel · dikelola Creator Studio</p>
+                    </div>
+                    <p class="section-count label" id="catalog-count" role="status" aria-live="polite">Memuat...</p>
+                </div>
+
+                <div class="library-toolbar">
+                    <form class="search-box" id="search-form" role="search">
+                        <input type="search" id="search-input" name="search" placeholder="Cari judul media FlipPlay..." maxlength="100" aria-label="Cari judul media FlipPlay">
+                        <button class="btn btn--ghost" type="submit">Cari</button>
+                    </form>
+                    <button id="refresh-button" class="btn btn--ghost btn--sm" type="button">Muat Ulang</button>
+                </div>
+
+                <p id="status-message" class="status label" role="status" aria-live="polite">Memuat media...</p>
+                <div id="media-list" class="media-grid"></div>
+                <div id="pagination" class="pagination"></div>
+            </div>
         </section>
     </main>
-    <footer>© 2026 FlipPlay. Discover something worth your time.</footer>
+
+    <footer class="site-footer">
+        <div class="shell footer-inner">
+            <div class="footer-brand">
+                <a class="brand" href="index.html">
+                    <span class="brand-name"><span class="brand-mark" aria-hidden="true"></span>Flip<b>Play</b></span>
+                </a>
+                <p class="footer-copy label">&copy; 2026 FlipPlay — Premium cinematic entertainment platform.</p>
+            </div>
+            <div class="footer-links">
+                <a class="label" href="index.html">Beranda</a>
+                <a class="label" href="#anime-catalog">Katalog</a>
+                <a class="label" href="creator.html">Creator Studio</a>
+                <a class="label" href="login.html">Login</a>
+            </div>
+        </div>
+    </footer>
+
     <script src="config.js"></script>
     <script src="js/api.js"></script>
     <script src="js/common.js"></script>
-    <script src="js/home.js"></script>
+    <script src="js/animeService.js"></script>
+    <script src="js/animeHero.js"></script>
+    <script src="js/anime.js"></script>
+    <script src="js/media.js"></script>
 </body>
 </html>

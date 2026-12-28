@@ -1,11 +1,12 @@
 # FlipPlay
 
-FlipPlay adalah platform katalog dan pengelolaan konten (film, series, game, music) berbasis **REST API Laravel 12** dengan **frontend JavaScript**. Pengguna dapat melihat katalog publik, mendaftar, login, dan mengelola koleksi media. Pengguna dengan role **creator** dapat mengelola konten melalui **Creator Studio**, termasuk mengunggah thumbnail.
+FlipPlay adalah platform eksplorasi katalog **Anime** dan pengelolaan konten (film, series, game, music) berbasis **REST API Laravel 12** dengan **frontend JavaScript**. Katalog anime utama diambil langsung dari **AniList GraphQL API** (gratis, tanpa API key), sedangkan media internal dikelola lewat Laravel. Pengguna dapat mendaftar, login, menyimpan koleksi, dan role **creator** dapat mengelola konten melalui **Creator Studio**, termasuk mengunggah thumbnail.
 
 ## Teknologi
 
 - **Backend:** Laravel 12, PHP >= 8.2, MySQL
 - **Autentikasi:** JWT (`php-open-source-saver/jwt-auth`), guard `api`
+- **Katalog Anime:** AniList GraphQL API (`https://graphql.anilist.co`) — gratis, tanpa API key, CORS terbuka
 - **Frontend:** HTML, CSS, JavaScript murni (`fetch`), disajikan dengan Live Server
 - **Pengujian:** Postman Collection dan PHPUnit feature test
 
@@ -17,15 +18,18 @@ FlipPlay adalah platform katalog dan pengelolaan konten (film, series, game, mus
 4. **Creator Studio** — CRUD konten media khusus role `creator` (`/api/creator/media`).
 5. **Upload thumbnail** — validasi gambar (JPG/JPEG/PNG/WEBP, maksimal 10 MB), disimpan di disk `public`, dan URL publik dikembalikan pada `thumbnail_url`.
 6. **Koleksi pengguna** — pengguna dapat menambah, melihat, dan menghapus media dari koleksinya melalui API (`/api/users/{user}/collection`).
-7. **Frontend** — halaman Beranda, Register, Login, dan Creator Studio. Token dan role disimpan di `localStorage`; halaman creator dilindungi; error validasi ditampilkan per field.
-8. **Postman Collection** — koleksi pengujian alur sukses dan gagal untuk seluruh endpoint.
-9. **Feature test** — test otomatis untuk autentikasi, RBAC, CRUD Creator Studio, upload, dan koleksi.
+7. **Frontend editorial** — halaman Beranda, Detail Anime, Koleksi Saya, Register, Login, dan Creator Studio dengan desain gelap/terang ala situs referensi: top bar mono + jam live, hero "playhead" dengan reel poster 3D interaktif yang **berputar mengikuti scroll** (pinned di desktop) dan **miring/parallax mengikuti gerakan kursor** (drag, tombol ↑/↓, klik frame, daftar index, marquee judul raksasa, partikel; auto-rotate di layar kecil), toggle tema `Lights off / Lights on` dengan transisi lingkaran, hamburger menu overlay, dan footer.
+8. **Katalog Anime (AniList)** — hero reel unggulan, bagian **Trending**, pencarian judul, filter genre, filter status, sorting, pagination, halaman detail (poster, sinopsis, genre, rating, status, tahun, episode, studio, durasi, sumber, jadwal tayang, trailer, rekomendasi), plus loading/empty/error state dan caching.
+9. **Sinkronisasi Anime ke database** — perintah `php artisan anime:sync` (dan `AnimeMediaSeeder`) mengimpor anime populer dari AniList ke tabel `media` beserta posternya, sehingga Library FlipPlay, koleksi, dan Creator Studio memakai data anime yang sama dengan katalog live.
+10. **Postman Collection** — koleksi pengujian alur sukses dan gagal untuk seluruh endpoint.
+11. **Feature test** — test otomatis untuk autentikasi, RBAC, CRUD Creator Studio, upload, dan koleksi.
 
 ## Struktur Proyek
 
 ```text
 flipplay-api/
 ├── app/
+│   ├── Console/Commands/       # SyncAnimeMedia.php (anime:sync)
 │   ├── Http/Controllers/Api/   # Auth, Media, User, Collection
 │   ├── Http/Middleware/        # CheckRole
 │   ├── Http/Requests/          # Register, Login, SaveMedia, AddMediaToCollection
@@ -34,18 +38,22 @@ flipplay-api/
 ├── config/                     # auth.php (guard api jwt), cors.php, jwt.php
 ├── database/
 │   ├── migrations/             # tabel users, media, media_user, dll.
-│   ├── seeders/                # DatabaseSeeder, CreatorSeeder
+│   ├── seeders/                # DatabaseSeeder, CreatorSeeder, AnimeMediaSeeder
 │   └── setup_laragon.sql       # membuat database + database test
-├── frontend/                   # index.html, login.html, register.html, creator.html
+├── frontend/                   # index.html, anime.html, collection.html, creator.html, login.html, register.html
 │   ├── config.js               # API_BASE_URL
-│   ├── css/style.css
-│   └── js/                     # api.js, auth.js, common.js, creator.js, home.js
+│   ├── css/style.css           # desain editorial + tema terang/gelap + hero reel
+│   └── js/                     # api.js, auth.js, common.js, creator.js,
+│                               # animeService.js, animeHero.js, anime.js, animeDetail.js,
+│                               # media.js, collection.js
 ├── postman/
 │   ├── FlipPlay_Modul4.postman_collection.json
 │   └── FlipPlay_Modul5.postman_collection.json
 ├── routes/api.php
 ├── tests/Feature/FlipPlayApiTest.php
 ├── API.md
+├── ANIME_API.md                # dokumentasi integrasi AniList + sinkronisasi
+├── PANDUAN_DEMO_PRESENTASI.md
 └── README.md
 ```
 
@@ -152,20 +160,60 @@ Jangan membuka halaman lewat `file://`; gunakan Live Server agar request API dan
 
 Akun `creator` dibuat oleh `database/seeders/CreatorSeeder.php`. Akun baru yang mendaftar melalui API selalu mendapat role `user`.
 
+## Data Demo (Sinkron dengan AniList)
+
+`database/seeders/AnimeMediaSeeder.php` memanggil perintah `php artisan anime:sync --limit=12`, yang mengambil **12 anime terpopuler** dari AniList (urutan `POPULARITY_DESC`, tanpa konten adult) lalu menyimpannya ke tabel `media` beserta posternya:
+
+| # | Judul (tabel `media`) | Tipe | Tahun |
+|---:|---|---|---:|
+| 1 | Attack on Titan | series | 2013 |
+| 2 | Demon Slayer: Kimetsu no Yaiba | series | 2019 |
+| 3 | JUJUTSU KAISEN | series | 2020 |
+| 4 | Death Note | series | 2006 |
+| 5 | My Hero Academia | series | 2016 |
+| 6 | Hunter x Hunter (2011) | series | 2011 |
+| 7 | One-Punch Man | series | 2015 |
+| 8 | ONE PIECE | series | 1999 |
+| 9 | Tokyo Ghoul | series | 2014 |
+| 10 | Attack on Titan Season 2 | series | 2017 |
+| 11 | Fullmetal Alchemist: Brotherhood | series | 2009 |
+| 12 | Naruto | series | 2002 |
+
+- Daftar ini diambil dari 12 anime terpopuler AniList dan sama dengan halaman pertama **Katalog Anime** pada urutan default *Paling Populer* (live dari AniList), jadi katalog di website dan isi database HeidiSQL sinkron.
+- Poster diunduh ke `storage/app/public/media/anime/<id-anilist>.jpg` (`thumbnail_path = media/anime/<id>.jpg`). Jika unduhan gagal, dibuat poster SVG lokal sebagai fallback.
+- Folder `media/anime` (poster hasil sinkronisasi) terpisah dari `media/thumbnails` (upload Creator Studio), sehingga pembersihan thumbnail tidak menghapus poster anime.
+- Jalankan ulang sinkronisasi kapan saja (idempoten, tidak membuat duplikat judul):
+
+  ```bash
+  php artisan anime:sync            # default 12 anime populer
+  php artisan anime:sync --limit=20 # jumlah lain (maks. 25)
+  ```
+
+- `DatabaseSeeder` sudah memanggil `AnimeMediaSeeder`, jadi `php artisan migrate --seed` atau `migrate:fresh --seed` otomatis menghasilkan 3 akun demo + 12 media anime. Proses ini membutuhkan internet ke AniList; jika offline, seeding tetap selesai tanpa data anime (peringatan ditampilkan).
+
+## Katalog Anime (AniList)
+
+- Sumber data: **AniList GraphQL API** — lihat detail query, caching, batas permintaan, dan alasan pemilihan di [`ANIME_API.md`](ANIME_API.md).
+- Pemisahan data: katalog anime di Beranda & Detail memakai AniList secara live; **Library FlipPlay** (`/api/media`), **Koleksi Saya** (`media_user`), dan **Creator Studio** memakai database Laravel. `anime:sync` menjembatani keduanya dengan menyalin anime populer ke tabel `media`.
+- Mengedit atau menghapus media lewat Creator Studio hanya mengubah salinan di database internal (tidak mengubah data di AniList), dan aman karena katalog live tetap berjalan terpisah.
+
 ## Cara Penggunaan Fitur
 
-1. **Melihat katalog** — buka halaman Beranda. Katalog diambil dari `GET /api/media` dan ditampilkan beserta status loading.
-2. **Registrasi** — buka halaman Register, isi nama, email, password, dan konfirmasi password. Akun baru otomatis memiliki role `user`.
-3. **Login** — buka halaman Login, masuk dengan akun demo atau akun baru. Token dan role disimpan di `localStorage`.
-4. **Hak akses** — menu Creator Studio hanya tampil untuk role `creator`. Membuka `creator.html` tanpa login atau dengan role `user` akan diarahkan ke halaman login.
-5. **Creator Studio** — login sebagai `creator@flipplay.test`:
+1. **Eksplorasi anime** — buka Beranda. Hero menampilkan reel poster 3D interaktif dari anime **Trending** AniList: **scroll ke bawah** untuk memutar reel melewati 12 anime (di desktop hero tertahan/pinned selama reel berputar, lalu lanjut ke bagian berikutnya), gerakkan **kursor** di atas hero untuk tilt/parallax halus, arahkan kursor ke frame aktif untuk efek hover, atau gunakan tombol ↑/↓, drag mouse, dan baris daftar **Index**. Klik frame aktif atau tombol **Lihat Detail** untuk membuka `anime.html?id=...`. Di layar kecil (≤ 900px) reel berputar otomatis. Di bawahnya ada bagian **Trending**, lalu **Katalog Anime** dengan pencarian judul, filter genre, filter status, sorting, dan pagination (serta **Library FlipPlay** dari database).
+2. **Tema terang/gelap** — toggle `Lights off / Lights on` di header mengubah tema seluruh halaman dengan transisi lingkaran (View Transitions bila didukung browser) dan tersimpan di `localStorage` (`flipplay-theme`).
+3. **Library FlipPlay** — bagian `#library` menampilkan media internal dari `GET /api/media` (hasil sinkronisasi anime, bisa dicari dan dipaginasi). Media di sini yang dipakai untuk koleksi dan Creator Studio.
+4. **Registrasi** — buka halaman Register, isi nama, email, password, dan konfirmasi password. Akun baru otomatis memiliki role `user`.
+5. **Login** — buka halaman Login, masuk dengan akun demo atau akun baru. Token dan role disimpan di `localStorage`.
+6. **Hak akses** — menu Creator Studio hanya tampil untuk role `creator`. Membuka `creator.html` tanpa login atau dengan role `user` akan diarahkan ke halaman login.
+7. **Creator Studio** — login sebagai `creator@flipplay.test`:
    - Tambah konten dengan judul, tipe, genre, tahun, deskripsi, dan thumbnail.
    - Edit konten (thumbnail baru opsional).
    - Hapus konten beserta thumbnail.
+   - Daftar konten dipaginasi (10 per halaman) dan otomatis membuka halaman terakhir setelah menambah konten.
    - Error validasi ditampilkan di field terkait.
-6. **Koleksi pengguna** — melalui API/Postman: tambah media ke koleksi (`POST /api/users/{id}/collection`), lihat koleksi (`GET /api/users/{id}/collection`), dan hapus dari koleksi (`DELETE /api/users/{id}/collection/{media}`). Hanya pemilik koleksi atau creator yang berhak.
-7. **Logout** — tombol Logout memanggil `POST /api/auth/logout`, menghapus token di browser, dan token lama tidak dapat dipakai lagi (401).
-8. **Akses API dengan token** — request protected memakai header `Authorization: Bearer <JWT>`.
+8. **Koleksi pengguna** — di Library FlipPlay tekan **＋ Koleksi** pada media (login diperlukan), lalu buka **Koleksi Saya** (`collection.html`) dari menu untuk melihat dan menghapusnya. API yang dipakai tetap `POST/GET/DELETE /api/users/{id}/collection`; hanya pemilik koleksi atau creator yang berhak.
+9. **Logout** — tombol Logout memanggil `POST /api/auth/logout`, menghapus token di browser, dan token lama tidak dapat dipakai lagi (401).
+10. **Akses API dengan token** — request protected memakai header `Authorization: Bearer <JWT>`.
 
 ## Ringkasan Endpoint API
 
@@ -219,4 +267,5 @@ Konfigurasi test memakai database terpisah `demomodul5_test` (dibuat oleh `datab
 ## Dokumentasi Tambahan
 
 - [`API.md`](API.md) — detail endpoint, upload thumbnail, dan daftar status error.
+- [`ANIME_API.md`](ANIME_API.md) — integrasi AniList GraphQL API, query, caching, batas permintaan, dan perintah `anime:sync`.
 - [`PANDUAN_DEMO_PRESENTASI.md`](PANDUAN_DEMO_PRESENTASI.md) — skenario demo dan pengujian Postman.

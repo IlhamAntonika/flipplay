@@ -12,6 +12,7 @@ document.addEventListener('DOMContentLoaded', () => {
         event.preventDefault();
         const button = loginForm.querySelector('button[type="submit"]');
         const errorEl = document.getElementById('form-error');
+        const label = button.textContent;
         button.disabled = true; button.textContent = 'Memproses...'; errorEl.textContent = '';
         try {
             const form = new FormData(loginForm);
@@ -23,16 +24,20 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             const result = await response.json();
             if (!response.ok) throw new Error(result.message || 'Login gagal.');
-            // AuthController Modul 5 mengembalikan profil pada result.data, bukan result.user.
+            // AuthController mengembalikan profil pada result.data, bukan result.user.
             const user = result.data || result.user;
             localStorage.setItem('token', result.token);
             localStorage.setItem('userRole', user.role);
             localStorage.setItem('userName', user.name);
+            if (user.id) localStorage.setItem('userId', String(user.id));
+            sessionStorage.setItem('flashToast', JSON.stringify({
+                message: `Selamat datang, ${user.name}.`,
+                type: 'success',
+            }));
             window.location.href = 'index.html';
         } catch (error) {
             errorEl.textContent = error.message || 'Tidak dapat terhubung ke server.';
-        } finally {
-            button.disabled = false; button.textContent = 'Login';
+            button.disabled = false; button.textContent = label;
         }
     });
 
@@ -40,18 +45,21 @@ document.addEventListener('DOMContentLoaded', () => {
         event.preventDefault();
         const button = registerForm.querySelector('button[type="submit"]');
         const errorEl = document.getElementById('form-error');
+        const label = button.textContent;
         button.disabled = true; button.textContent = 'Mendaftarkan...'; errorEl.textContent = '';
         clearValidationErrors(registerForm);
         const data = Object.fromEntries(new FormData(registerForm).entries());
         try {
             await apiFetch('/auth/register', { method: 'POST', body: JSON.stringify(data) });
-            alert('Registrasi berhasil. Silakan login menggunakan akun yang dibuat.');
+            sessionStorage.setItem('flashToast', JSON.stringify({
+                message: 'Registrasi berhasil. Silakan login dengan akun baru Anda.',
+                type: 'success',
+            }));
             window.location.href = 'login.html';
         } catch (error) {
             if (error.status === 422) showValidationErrors(registerForm, error.body?.errors);
             else errorEl.textContent = error.message;
-        } finally {
-            button.disabled = false; button.textContent = 'Daftar';
+            button.disabled = false; button.textContent = label;
         }
     });
 });
