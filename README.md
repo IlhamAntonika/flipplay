@@ -23,6 +23,7 @@ FlipPlay adalah platform eksplorasi katalog **Anime** dan pengelolaan konten (fi
 9. **Sinkronisasi Anime ke database** — perintah `php artisan anime:sync` (dan `AnimeMediaSeeder`) mengimpor anime populer dari AniList ke tabel `media` beserta posternya, sehingga Library FlipPlay, koleksi, dan Creator Studio memakai data anime yang sama dengan katalog live.
 10. **Postman Collection** — koleksi pengujian alur sukses dan gagal untuk seluruh endpoint.
 11. **Feature test** — test otomatis untuk autentikasi, RBAC, CRUD Creator Studio, upload, dan koleksi.
+12. **Tautan Berbagi (UAP)** — pengguna dapat membuat tautan berbagi untuk media (token acak + masa berlaku 24 jam dari backend), melihat daftar tautan miliknya, membuka tautan publik tanpa login, dan mencabut tautannya.
 
 ## Struktur Proyek
 
@@ -214,6 +215,7 @@ Akun `creator` dibuat oleh `database/seeders/CreatorSeeder.php`. Akun baru yang 
 8. **Koleksi pengguna** — di Library FlipPlay tekan **＋ Koleksi** pada media (login diperlukan), lalu buka **Koleksi Saya** (`collection.html`) dari menu untuk melihat dan menghapusnya. API yang dipakai tetap `POST/GET/DELETE /api/users/{id}/collection`; hanya pemilik koleksi atau creator yang berhak.
 9. **Logout** — tombol Logout memanggil `POST /api/auth/logout`, menghapus token di browser, dan token lama tidak dapat dipakai lagi (401).
 10. **Akses API dengan token** — request protected memakai header `Authorization: Bearer <JWT>`.
+11. **Tautan berbagi (UAP)** — login, buka menu → **Tautan Saya** (`links.html`), pilih media, klik **Buat Tautan**. Salin/klik **Buka** untuk melihat `share.html?token=...` (bisa dibuka tanpa login). Klik **Cabut** untuk menonaktifkan tautan. Tautan kedaluwarsa (24 jam) tetap tampil di daftar dengan status **Kedaluwarsa** sampai dicabut.
 
 ## Ringkasan Endpoint API
 
@@ -237,6 +239,23 @@ Dokumentasi lengkap ada di [`API.md`](API.md).
 | GET | `/api/users/{user}/collection` | Bearer | Pemilik/creator | Lihat koleksi |
 | POST | `/api/users/{user}/collection` | Bearer | Pemilik/creator | Tambah media ke koleksi |
 | DELETE | `/api/users/{user}/collection/{media}` | Bearer | Pemilik/creator | Hapus media dari koleksi |
+| POST | `/api/links` | Bearer | user, creator | Buat tautan berbagi media |
+| GET | `/api/links` | Bearer | user, creator | Daftar tautan milik sendiri (termasuk kedaluwarsa) |
+| DELETE | `/api/links/{mediaLink}` | Bearer | Pemilik | Cabut tautan milik sendiri |
+| GET | `/api/links/{token}` | Tidak | Publik | Buka tautan → data media (tanpa data pembuat) |
+
+## Fitur UAP: Tautan Berbagi
+
+Pengguna dapat membuat, melihat, membuka, dan mencabut tautan berbagi untuk media FlipPlay.
+
+- **Buat tautan** (`POST /api/links`, body `{ media_id }`): backend membuat `token` acak 40 karakter dan `expires_at = sekarang + 24 jam`. Masa berlaku ditentukan backend, bukan frontend. Satu media boleh punya banyak tautan.
+- **Lihat tautan** (`GET /api/links`): daftar tautan milik pengguna yang sedang login, termasuk judul media dan waktu kedaluwarsa. Tautan kedaluwarsa tetap tampil sampai dicabut.
+- **Buka tautan** (`GET /api/links/{token}`): publik (tanpa login), mengembalikan **hanya data media** (judul, jenis, cover), tanpa nama/email/ID pembuat. Tautan kedaluwarsa → `410`, dicabut/tidak ditemukan → `404`.
+- **Cabut tautan** (`DELETE /api/links/{mediaLink}`): hanya pemilik; setelah dicabut tautan tidak bisa dibuka lagi.
+- Tabel baru: `media_links` (`id`, `user_id` FK, `media_id` FK, `token` unik, `expires_at`, timestamps). Untuk pengujian, `expires_at` boleh diubah langsung di database.
+- Frontend: `links.html` (buat/lihat/cabut) + `share.html` (tampilan publik) + `js/links.js` + `js/share.js`.
+- Postman: `postman/FlipPlay_UAP.postman_collection.json`.
+- Test otomatis: `tests/Feature/MediaLinkApiTest.php`.
 
 ## Pengujian API dengan Postman
 
@@ -248,10 +267,21 @@ Dokumentasi lengkap ada di [`API.md`](API.md).
 
 Catatan: request 23 logout membuat token user masuk blacklist; request 24 memakai token lama tersebut dan harus menghasilkan `401`.
 
+### Koleksi UAP — Tautan Berbagi
+
+Import `postman/FlipPlay_UAP.postman_collection.json` (collection variable `base_url = http://127.0.0.1:8000`), lalu jalankan berurutan:
+
+- **01–02** login user & creator → 200 (mengisi `user_token`, `creator_token`).
+- **03** buat tautan → 201 (token 40 karakter, `expires_at` ±24 jam).
+- **04** daftar tautan → 200; **05** buka tautan publik tanpa login → 200 (hanya data media, tanpa data pembuat).
+- **06** token asal → 404; **08** cabut → 200; **09** buka lagi → 404; **10** tanpa token → 401.
+- **07** buka tautan kedaluwarsa → 410: isi collection variable `expired_token` dengan token yang `expires_at`-nya sudah diubah ke masa lalu di database (`UPDATE media_links SET expires_at = UTC_TIMESTAMP() - INTERVAL 1 HOUR WHERE token = '...'`).
+- **11** cabut tautan milik user lain → 403: isi `other_link_id` dengan id tautan milik user yang aktif.
+
 ## Pengujian Otomatis (Opsional)
 
 ```bash
-php artisan test --filter=FlipPlayApiTest --configuration=phpunit.mysql.xml
+php artisan test --configuration=phpunit.mysql.xml
 ```
 
 Konfigurasi test memakai database terpisah `demomodul5_test` (dibuat oleh `database/setup_laragon.sql`). Test menggunakan `RefreshDatabase`, jadi jangan arahkan ke database demo.
@@ -263,6 +293,13 @@ Konfigurasi test memakai database terpisah `demomodul5_test` (dibuat oleh `datab
 - `JWT_BLACKLIST_ENABLED=true` agar token yang sudah logout tidak dapat dipakai lagi.
 - Akun demo pada seeder hanya untuk keperluan demonstrasi.
 - Jangan membagikan isi `.env`, `APP_KEY`, atau `JWT_SECRET`.
+
+## Catatan Pasca-UAP (Belum Selesai / Pengembangan Berikutnya)
+
+- Tautan kedaluwarsa tidak dihapus otomatis; tetap tampil di daftar sampai dicabut pengguna (atau dihapus manual dari database). Belum ada scheduled task pembersihan.
+- Belum ada fitur mengubah masa berlaku dari UI; untuk pengujian `expires_at` diubah langsung di database sesuai ketentuan.
+- Belum ada pembatasan jumlah tautan per pengguna atau rate limit pembuatan tautan.
+- Halaman `share.html` belum menyertakan Open Graph / preview SEO.
 
 ## Dokumentasi Tambahan
 

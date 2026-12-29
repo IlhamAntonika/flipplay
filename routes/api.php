@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CollectionController;
 use App\Http\Controllers\Api\MediaController;
+use App\Http\Controllers\Api\MediaLinkController;
 use App\Http\Controllers\Api\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -16,6 +17,10 @@ Route::prefix('auth')->group(function (): void {
 Route::apiResource('media', MediaController::class)
     ->parameters(['media' => 'media'])
     ->only(['index', 'show']);
+
+// PUBLIC: membuka tautan berbagi tidak memerlukan autentikasi.
+Route::get('links/{token}', [MediaLinkController::class, 'show'])
+    ->where('token', '[A-Za-z0-9]+');
 
 // PROTECTED: semua route di dalam group ini harus memiliki JWT yang valid.
 Route::middleware('auth:api')->group(function (): void {
@@ -37,4 +42,9 @@ Route::middleware('auth:api')->group(function (): void {
         Route::apiResource('media', MediaController::class)
             ->parameters(['media' => 'media']);
     });
+
+    // TAUTAN BERBAGI: kelola tautan milik sendiri (identitas dari token).
+    Route::get('links', [MediaLinkController::class, 'index']);
+    Route::post('links', [MediaLinkController::class, 'store']);
+    Route::delete('links/{mediaLink}', [MediaLinkController::class, 'destroy']);
 });

@@ -38,6 +38,7 @@ function updateNavigation() {
 
     const creatorMenu = document.getElementById('creator-menu');
     const collectionMenu = document.getElementById('collection-menu');
+    const linksMenu = document.getElementById('links-menu');
     const loginMenu = document.getElementById('login-menu');
     const registerMenu = document.getElementById('register-menu');
     const logoutButton = document.getElementById('logout-button');
@@ -45,6 +46,7 @@ function updateNavigation() {
 
     if (creatorMenu) creatorMenu.classList.toggle('hidden', !(loggedIn && role === 'creator'));
     if (collectionMenu) collectionMenu.classList.toggle('hidden', !loggedIn);
+    if (linksMenu) linksMenu.classList.toggle('hidden', !loggedIn);
     if (loginMenu) loginMenu.classList.toggle('hidden', loggedIn);
     if (registerMenu) registerMenu.classList.toggle('hidden', loggedIn);
     if (logoutButton) logoutButton.classList.toggle('hidden', !loggedIn);

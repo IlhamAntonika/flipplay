@@ -24,6 +24,10 @@ Header umum:
 | GET | `/users/{user}/collection` | Bearer | Pemilik koleksi atau creator | Lihat koleksi pengguna |
 | POST | `/users/{user}/collection` | Bearer | Pemilik koleksi atau creator | Tambah media ke koleksi |
 | DELETE | `/users/{user}/collection/{media}` | Bearer | Pemilik koleksi atau creator | Hapus media dari koleksi |
+| POST | `/links` | Bearer | user, creator | Buat tautan berbagi media (`{ media_id }`); token acak 40 karakter, berlaku 24 jam |
+| GET | `/links` | Bearer | user, creator | Daftar tautan milik sendiri (termasuk yang kedaluwarsa) |
+| DELETE | `/links/{mediaLink}` | Bearer | Pemilik tautan | Cabut tautan milik sendiri (403 jika bukan pemilik) |
+| GET | `/links/{token}` | Tidak | Publik | Buka tautan → data media. `404` tidak ditemukan/dicabut, `410` kedaluwarsa |
 
 ## Upload thumbnail
 

@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FlipPlay — Peta Alur &amp; Diagram Belajar</title>
+<style>
+  .flow-wrap { display: flex; flex-direction: column; gap: 16px; font-family: var(--font-sans, 'Inter Tight', 'Segoe UI', system-ui, sans-serif); color: var(--foreground, #ecece8); }
+  .flow-intro { margin: 0; font-size: 13.5px; line-height: 1.65; color: var(--muted-foreground, #8f8f8b); max-width: 80ch; }
+  .flow-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font: 500 10px/1.6 ui-monospace, 'IBM Plex Mono', monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-foreground, #8f8f8b); }
+  .flow-legend b { color: var(--foreground, #ecece8); font-weight: 600; }
+  .flow-legend .s401 { color: #ff8a7d; } .flow-legend .s403 { color: #ffb86b; } .flow-legend .s409 { color: #ffd166; } .flow-legend .s422 { color: #a3b4ff; }
+  .flow-layout { display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 16px; align-items: start; }
+  .flow-toc { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 8px; }
+  .flow-toc a { display: flex; align-items: baseline; gap: 8px; font: 500 10.5px/1.4 ui-monospace, 'IBM Plex Mono', monospace; letter-spacing: .04em; text-transform: uppercase; padding: 7px 9px; border-radius: 6px; color: var(--muted-foreground, #8f8f8b); text-decoration: none; border: 1px solid transparent; }
+  .flow-toc a .n { color: #5b78ff; font-weight: 600; flex: none; }
+  .flow-toc a:hover { color: var(--foreground, #ecece8); }
+  .flow-toc a.is-active { color: #ecece8; background: #0e0e12; border-color: #2a2e4a; }
+  .flow-card { background: #0e0e12; color: #ecece8; border: 1px solid #232326; border-radius: var(--radius, 8px); padding: 20px 22px 18px; scroll-margin-top: 12px; }
+  .flow-card + .flow-card { margin-top: 16px; }
+  .flow-tabs .flow-card { display: none; margin-top: 0; }
+  .flow-tabs .flow-card.is-current { display: block; }
+  .flow-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 10px; margin-bottom: 6px; }
+  .flow-num { font: 500 10px/1.5 ui-monospace, 'IBM Plex Mono', monospace; letter-spacing: .08em; color: #5b78ff; }
+  .flow-head h2 { margin: 0; font-size: 17px; line-height: 1.2; letter-spacing: -.02em; font-weight: 650; color: #ecece8; }
+  .flow-tag { margin-left: auto; font: 500 9.5px/1.5 ui-monospace, 'IBM Plex Mono', monospace; letter-spacing: .08em; text-transform: uppercase; color: #7c7c86; }
+  .flow-desc { margin: 0 0 12px; font-size: 12.5px; line-height: 1.6; color: #a5a5ad; max-width: 86ch; }
+  .flow-card .mermaid { margin: 0; overflow-x: auto; text-align: center; }
+  .flow-card .mermaid svg { max-width: 100%; height: auto; }
+  .flow-note { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid #232326; font-size: 12px; line-height: 1.65; color: #a5a5ad; }
+  .flow-note b { color: #ecece8; font-weight: 600; }
+  .flow-note code { font-family: ui-monospace, 'IBM Plex Mono', monospace; font-size: 11px; color: #a3b4ff; }
+  .flow-nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #232326; }
+  .flow-nav button { font: 500 10px/1.4 ui-monospace, 'IBM Plex Mono', monospace; letter-spacing: .06em; text-transform: uppercase; color: #a5a5ad; background: none; border: 1px solid #2a2a33; border-radius: 999px; padding: 6px 11px; cursor: pointer; }
+  .flow-nav button:hover { color: #ecece8; border-color: #ecece8; }
+  .flow-nav button:disabled { opacity: .3; cursor: default; }
+  .flow-card .er.entityBox { fill: #15161f; stroke: #3a5cff; }
+  .flow-card .er.entityLabel, .flow-card .er.entityLabel text { fill: #ecece8 !important; }
+  .flow-card .er.attributeBoxOdd { fill: #101014; stroke: #2a2a33; }
+  .flow-card .er.attributeBoxEven { fill: #15161c; stroke: #2a2a33; }
+  .flow-card .er.relationshipLine { stroke: #8b90a3; }
+  .flow-card .er.relationshipLabelBox { fill: #0e0e12; opacity: 1; }
+  .flow-card .er.relationshipLabel { fill: #ecece8; }
+  .flow-card svg .er text { fill: #ecece8; }
+  @media (max-width: 820px) {
+    .flow-layout { grid-template-columns: 1fr; }
+    .flow-toc { position: static; flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
+    .flow-toc a { white-space: nowrap; flex: none; }
+  }
+</style>
+</head>
+<body>
+<div class="flow-wrap" id="flowWrap">
+  <p class="flow-intro">Peta visual seluruh FlipPlay: arsitektur, satu request dari klik sampai JSON, JWT &amp; RBAC, upload, koleksi, database, frontend, katalog AniList, hero reel, Postman, sampai strategi 45 menit UAP. Klik daftar di samping untuk berpindah diagram.</p>
+  <div class="flow-legend">
+    <span><b>Status:</b></span>
+    <span class="s401">401 belum login / token tidak valid</span>
+    <span class="s403">403 tidak berhak</span>
+    <span class="s409">409 duplikat</span>
+    <span class="s422">422 validasi gagal</span>
+  </div>
+
+  <div class="flow-layout">
+    <nav class="flow-toc" aria-label="Daftar diagram">
+      <a href="#d1"><span class="n">01</span> Arsitektur</a>
+      <a href="#d2"><span class="n">02</span> Satu Request</a>
+      <a href="#d3"><span class="n">03</span> JWT</a>
+      <a href="#d4"><span class="n">04</span> RBAC</a>
+      <a href="#d5"><span class="n">05</span> Upload</a>
+      <a href="#d6"><span class="n">06</span> Koleksi</a>
+      <a href="#d7"><span class="n">07</span> Database</a>
+      <a href="#d8"><span class="n">08</span> Frontend</a>
+      <a href="#d9"><span class="n">09</span> Anime &amp; Sync</a>
+      <a href="#d10"><span class="n">10</span> Hero Reel</a>
+      <a href="#d11"><span class="n">11</span> Postman</a>
+      <a href="#d12"><span class="n">12</span> UAP 45 Menit</a>
+      <a href="#d13"><span class="n">13</span> Pola Challenge</a>
+    </nav>
+
+    <div class="flow-cards">
+      <section class="flow-card" id="d1">
+        <div class="flow-head"><span class="flow-num">01</span><h2>Arsitektur Besar</h2><span class="flow-tag">Big Picture</span></div>
+        <p class="flow-desc">Browser (Live Server :5500) memanggil Laravel API (:8000) lewat <code>apiFetch</code>. Laravel memproses route → middleware → validasi → controller → model → MySQL → API Resource. Katalog anime memakai AniList live; Library, Koleksi, dan Creator Studio memakai MySQL.</p>
+        <pre class="mermaid">
+flowchart TD
+  UI["Browser · halaman HTML + CSS"] --> JS["JS modul + apiFetch<br/>token Bearer dari localStorage"]
+  JS -->|"fetch JSON"| R["Laravel · routes/api.php"]
+  R --> MW["middleware<br/>auth:api → role:creator"]
+  MW --> FR["FormRequest · validasi 422"]
+  FR --> C["Controller Api"]
+  C --> M["Model Eloquent"]
+  M --> DB[("MySQL demomodul5<br/>users · media · media_user")]
+  C --> RS["API Resource"] -->|"JSON + status"| JS
+  JS -->|"katalog anime live"| ANI["AniList GraphQL<br/>graphql.anilist.co"]
+  ANI -->|"poster CDN"| UI
+  ANI -.-> SYNC["php artisan anime:sync"] -->|"upsert + unduh poster"| M
+  M --> ST[("storage/app/public<br/>media/anime · media/thumbnails")]
+        </pre>
+        <p class="flow-note"><b>Inti:</b> <code>frontend/config.js</code> = alamat API · <code>routes/api.php</code> = pintu masuk · <code>app/Http/Controllers/Api</code> = logika · <code>animeService.js</code> = katalog live AniList · <code>anime:sync</code> = jembatan AniList → MySQL.</p>
+      </section>
+
+      <section class="flow-card" id="d2">
+        <div class="flow-head"><span class="flow-num">02</span><h2>Satu Request: dari Klik sampai JSON Kembali</h2><span class="flow-tag">Request Lifecycle</span></div>
+        <p class="flow-desc">Urutan yang selalu ditanya asisten: token dicek di middleware, input dicek di FormRequest, baru controller jalan. Perhatikan bedanya 401, 403, dan 422.</p>
+        <pre class="mermaid">
+flowchart TD
+  A["Aksi pengguna<br/>klik / submit / muat halaman"] --> B["apiFetch(endpoint, options)<br/>base URL config.js + Bearer token"]
+  B --> C{"Rute dilindungi?"}
+  C -->|"Publik"| H["Controller"]
+  C -->|"Dilindungi"| D{"auth:api<br/>token valid?"}
+  D -->|"Tidak"| E1["401 Unauthorized"] --> E2["handleExpiredSession()<br/>hapus token · redirect login"]
+  D -->|"Ya"| F{"role:creator<br/>role sesuai?"}
+  F -->|"Tidak"| F1["403 Forbidden"]
+  F -->|"Ya / tanpa cek role"| G{"FormRequest valid?"}
+  G -->|"Tidak"| G1["422 · errors per field"]
+  G -->|"Ya"| H
+  H --> I["Model / Query Builder"] --> J[("MySQL")]
+  J --> K["API Resource"] --> L["JSON + status 200/201"] --> M["Render DOM · textContent"]
+        </pre>
+        <p class="flow-note"><b>Ingat:</b> 401 dari <code>auth:api</code> / token invalid · 403 dari <code>CheckRole</code> atau cek kepemilikan · 422 dari FormRequest · 409 dari cek duplikat di controller. Semua error API dibalas JSON karena <code>shouldRenderJsonWhen</code> di <code>bootstrap/app.php</code>.</p>
+      </section>
+
+      <section class="flow-card" id="d3">
+        <div class="flow-head"><span class="flow-num">03</span><h2>Login, JWT, dan Logout</h2><span class="flow-tag">Sequence</span></div>
+        <p class="flow-desc">Token disimpan di localStorage, dikirim sebagai Bearer, dan di-blacklist saat logout sehingga token lama tidak bisa dipakai lagi.</p>
+        <pre class="mermaid">
+sequenceDiagram
+  participant U as Pengguna
+  participant F as Frontend
+  participant A as Laravel API
+  participant DB as MySQL
+  U->>F: Isi form register / login
+  F->>A: POST /api/auth/register
+  A->>A: RegisterRequest<br/>role prohibited → 422
+  A->>DB: INSERT users<br/>role default user
+  A-->>F: 201 UserResource
+  F->>A: POST /api/auth/login
+  A->>DB: attempt(email, password)
+  A-->>F: 200 data + token
+  F->>F: simpan localStorage<br/>token · role · name · id
+  U->>F: Buka Creator Studio
+  F->>A: GET /api/creator/media<br/>+ Bearer token
+  A->>A: auth:api + role:creator
+  A-->>F: 200 data / 401 / 403
+  U->>F: Logout
+  F->>A: POST /api/auth/logout
+  A->>A: logout() → blacklist token
+  A-->>F: 200
+  F->>F: hapus localStorage → login
+  F->>A: token lama dipakai lagi
+  A-->>F: 401 Unauthorized
+        </pre>
+        <p class="flow-note"><b>Kode:</b> <code>AuthController</code> (<code>register</code>, <code>login</code>, <code>me</code>, <code>logout</code>) · <code>frontend/js/auth.js</code> · <code>api.js: handleExpiredSession()</code>. Login di frontend sengaja <code>fetch</code> manual karena belum ada token.</p>
+      </section>
+
+      <section class="flow-card" id="d4">
+        <div class="flow-head"><span class="flow-num">04</span><h2>Peta Akses Route (RBAC)</h2><span class="flow-tag">Authorization</span></div>
+        <p class="flow-desc">Tiga lapis: public, <code>auth:api</code>, lalu <code>role:creator</code>. Koleksi dan profil punya cek kepemilikan tambahan di controller (<code>canManage</code>).</p>
+        <pre class="mermaid">
+flowchart TD
+  REQ["Request ke /api/..."] --> P{"Ada di grup auth:api?"}
+  P -->|"Tidak"| PUB["Public · register, login<br/>GET media, GET media/{id}"]
+  P -->|"Ya"| T{"Token Bearer valid?"}
+  T -->|"Tidak"| U401["401 Unauthorized"]
+  T -->|"Ya"| R{"Grup role:creator?"}
+  R -->|"Tidak"| OWN{"Milik sendiri<br/>atau creator?"}
+  OWN -->|"Tidak"| F403["403 Forbidden"]
+  OWN -->|"Ya"| OK["Controller dijalankan"]
+  R -->|"Ya"| C{"role == creator?"}
+  C -->|"Tidak"| F403
+  C -->|"Ya"| OK
+        </pre>
+        <p class="flow-note"><b>Kode:</b> <code>routes/api.php</code> · <code>app/Http/Middleware/CheckRole.php</code> (alias <code>role</code> di <code>bootstrap/app.php</code>) · <code>CollectionController::canManage()</code>. Urutan wajib: <code>auth:api</code> dulu, baru <code>role:creator</code>.</p>
+      </section>
+
+      <section class="flow-card" id="d5">
+        <div class="flow-head"><span class="flow-num">05</span><h2>Upload Thumbnail, Update, Hapus</h2><span class="flow-tag">File Upload</span></div>
+        <p class="flow-desc">FormData → validasi → simpan ke disk public → path di DB → URL publik dari Resource. Edit pakai <code>_method=PATCH</code>; file lama dihapus.</p>
+        <pre class="mermaid">
+flowchart TD
+  A["Creator isi form<br/>FormData + thumbnail"] --> B["apiFetch POST /api/creator/media<br/>tanpa Content-Type manual"]
+  B --> C["auth:api + role:creator"]
+  C --> D{"SaveMediaRequest valid?"}
+  D -->|"Tidak"| D1["422 errors per field<br/>tampil di data-error"]
+  D -->|"Ya"| E["store('media/thumbnails', 'public')"]
+  E --> F[("storage/app/public/...<br/>nama-acak.jpg")]
+  F --> G["DB media.thumbnail_path<br/>path relatif"]
+  G --> H["MediaResource<br/>thumbnail_url = url(Storage::url())"]
+  H --> I["Browser buka /storage/...<br/>lewat symlink storage:link"]
+  G --> J{"Aksi berikutnya"}
+  J -->|"Edit: POST + _method=PATCH"| K["Simpan file baru · update path<br/>hapus file lama dari disk"]
+  J -->|"Hapus media"| M["Hapus baris media (pivot cascade)<br/>+ hapus file thumbnail"]
+        </pre>
+        <p class="flow-note"><b>Kode:</b> <code>SaveMediaRequest</code> (<code>sometimes</code> untuk PATCH, <code>Rule::unique()->ignore($mediaId)</code>, <code>image|mimes:jpg,jpeg,png,webp|max:10240</code>) · <code>MediaController</code> · <code>frontend/js/creator.js</code> (<code>data.append('_method','PATCH')</code>).</p>
+      </section>
+
+      <section class="flow-card" id="d6">
+        <div class="flow-head"><span class="flow-num">06</span><h2>Koleksi Many-to-Many (Attach / Detach)</h2><span class="flow-tag">Custom Action</span></div>
+        <p class="flow-desc">Koleksi menambah/menghapus baris di pivot <code>media_user</code>, bukan menghapus media. Duplikat dicegah 409 + PK gabungan; transaksi + row lock mencegah race condition.</p>
+        <pre class="mermaid">
+flowchart TD
+  A["Klik + Koleksi di Library"] --> B{"Ada token?"}
+  B -->|"Tidak"| B1["Redirect login.html"]
+  B -->|"Ya"| C["getCurrentUserId()<br/>localStorage atau GET /auth/me"]
+  C --> D["POST /api/users/{id}/collection<br/>body: media_id"]
+  D --> E{"auth:api · canManage<br/>FormRequest media_id valid?"}
+  E -->|"Gagal"| E1["401 / 403 / 422"]
+  E -->|"Lolos"| H["DB::transaction + lockForUpdate"]
+  H --> I{"Relasi sudah ada?"}
+  I -->|"Ya"| I1["409 Conflict"]
+  I -->|"Tidak"| J["attach → baris media_user<br/>201 + UserResource"]
+  L["Hapus dari Koleksi Saya"] --> M["DELETE /api/users/{id}/collection/{media}"]
+  M --> N{"auth:api · canManage<br/>Ada di koleksi?"}
+  N -->|"Tidak"| N1["401 / 403 / 404"]
+  N -->|"Ya"| O["detach → 200<br/>media tidak dihapus"]
+        </pre>
+        <p class="flow-note"><b>Kode:</b> <code>CollectionController</code> · <code>AddMediaToCollectionRequest</code> · <code>frontend/js/media.js</code> (tombol toggle) · <code>frontend/js/collection.js</code> (halaman Koleksi Saya).</p>
+      </section>
+
+      <section class="flow-card" id="d7">
+        <div class="flow-head"><span class="flow-num">07</span><h2>Struktur Database</h2><span class="flow-tag">ERD</span></div>
+        <p class="flow-desc">Tiga tabel inti. <code>media_user</code> tanpa id, primary key gabungan <code>(media_id, user_id)</code> dan FK <code>cascadeOnDelete</code>.</p>
+        <pre class="mermaid">
+erDiagram
+  USERS {
+    bigint id PK
+    string name
+    string email UK
+    string password "hashed via cast"
+    string role "default user"
+    timestamp created_at
+  }
+  MEDIA {
+    bigint id PK
+    string title UK "max 150"
+    string type "film series game music"
+    string genre "max 100"
+    int release_year "nullable"
+    text description "nullable"
+    string thumbnail_path "nullable"
+  }
+  MEDIA_USER {
+    bigint media_id PK,FK
+    bigint user_id PK,FK
+    timestamp created_at
+  }
+  USERS ||--o{ MEDIA_USER : "koleksi"
+  MEDIA ||--o{ MEDIA_USER : "dikoleksi"
+        </pre>
+        <p class="flow-note"><b>Kode:</b> <code>database/migrations</code> · <code>app/Models/User.php</code> (<code>media()</code>) · <code>app/Models/Media.php</code> (<code>users()</code>). <code>role</code> sengaja tidak ada di <code>$fillable</code> User.</p>
+      </section>
+
+      <section class="flow-card" id="d8">
+        <div class="flow-head"><span class="flow-num">08</span><h2>Peta File Frontend per Halaman</h2><span class="flow-tag">Frontend Map</span></div>
+        <p class="flow-desc">Semua halaman memakai <code>config.js</code>, <code>api.js</code>, <code>common.js</code>. Modul per fitur dipisah: auth, creator, media, collection, dan anime.</p>
+        <pre class="mermaid">
+flowchart TD
+  CFG["config.js · API_BASE_URL"] --> APIJS["api.js<br/>apiFetch · getCurrentUserId · error 422"]
+  COM["common.js · menu role · logout<br/>tema · jam · toast"] --> PAGES["Dipakai semua halaman"]
+  APIJS --> AUTH["auth.js<br/>login / register"]
+  APIJS --> CRE["creator.js<br/>guard · CRUD · upload"]
+  APIJS --> MED["media.js<br/>Library + koleksi"]
+  APIJS --> COLJS["collection.js<br/>Koleksi Saya"]
+  APIJS --> ANISVC["animeService.js<br/>GraphQL · cache · format"]
+  ANISVC --> HERO["animeHero.js<br/>reel hero"]
+  ANISVC --> ANIJS["anime.js<br/>Trending + Katalog"]
+  ANISVC --> DET["animeDetail.js<br/>detail anime"]
+        </pre>
+        <p class="flow-note"><b>Halaman:</b> <code>index.html</code> (hero + Trending + Katalog + Library), <code>anime.html</code> (detail), <code>collection.html</code>, <code>creator.html</code>, <code>login.html</code>, <code>register.html</code>.</p>
+      </section>
+
+      <section class="flow-card" id="d9">
+        <div class="flow-head"><span class="flow-num">09</span><h2>Katalog Anime Live vs Sinkronisasi Database</h2><span class="flow-tag">AniList</span></div>
+        <p class="flow-desc">AniList dipakai live untuk katalog (tidak masuk MySQL). <code>anime:sync</code> menyalin 12 anime terpopuler ke tabel <code>media</code> agar Library, Koleksi, dan Creator Studio punya data internal.</p>
+        <pre class="mermaid">
+flowchart TD
+  ANI["AniList GraphQL<br/>POST graphql.anilist.co"] --> SVC["animeService.js<br/>cache + inFlight + jeda 700ms<br/>retry 429 · timeout 20s"]
+  SVC --> H1["animeHero.js<br/>hero reel"]
+  SVC --> H2["anime.js<br/>Trending + Katalog"]
+  SVC --> H3["animeDetail.js<br/>anime.html?id=..."]
+  ANI -.-> CMD["php artisan anime:sync --limit=12"]
+  CMD -->|"updateOrCreate per judul"| MEDIA[("MySQL media<br/>12 anime populer")]
+  CMD -->|"unduh poster"| POSTER[("storage/app/public<br/>media/anime")]
+  MEDIA --> LIB["media.js<br/>Library FlipPlay"]
+  MEDIA --> COL["collection.js<br/>Koleksi Saya"]
+  MEDIA --> CRE["creator.js<br/>Creator Studio"]
+        </pre>
+        <p class="flow-note"><b>Kode:</b> <code>frontend/js/animeService.js</code> · <code>app/Console/Commands/SyncAnimeMedia.php</code> · <code>database/seeders/AnimeMediaSeeder.php</code>. Kenapa AniList? Gratis, tanpa API key, CORS terbuka, GraphQL, cepat.</p>
+      </section>
+
+      <section class="flow-card" id="d10">
+        <div class="flow-head"><span class="flow-num">10</span><h2>Hero Reel: State dan Loop Animasi</h2><span class="flow-tag">Motion</span></div>
+        <p class="flow-desc">Satu angka <code>pos</code> (posisi reel) di-lerp menuju <code>target</code>. Scroll (desktop, pinned), tombol, drag, index, dan auto (mobile) semuanya mengubah <code>target</code>.</p>
+        <pre class="mermaid">
+flowchart TD
+  A["Data 12 anime Trending"] --> B["buildReel + buildIndexList<br/>pos = 0, target = 0"]
+  B --> C["rAF tick · hanya saat hero terlihat"]
+  TRIG["Pemicu target<br/>1. Scroll desktop (hero pinned) → progress × (n-1)<br/>2. Tombol ↑/↓ · drag · klik index/frame → goTo(index)<br/>3. Auto-rotate 5,6 detik (layar kecil)<br/>4. Kursor di hero → tilt.tx / tilt.ty"] --> C
+  C --> D["pos += (target - pos) × 0.1<br/>(lerp halus)"]
+  D --> E["applyScene()<br/>offset = index - pos (wrap)<br/>translateY/Z · rotateX · scale<br/>opacity · blur · zIndex"]
+  D --> F["tilt lerp → rotate reel<br/>+ parallax #hero-word"]
+  E --> G{"round(pos) berubah?"}
+  G -->|"Ya"| H["renderInfo · judul, meta, genre, CTA<br/>tag label · marquee · index aktif"]
+  H --> C
+  G -->|"Tidak"| C
+        </pre>
+        <p class="flow-note"><b>Kode:</b> <code>frontend/js/animeHero.js</code>. Jangan pakai <code>scrollIntoView</code> untuk daftar index (penyebab bug halaman ditarik ke atas) — cukup atur <code>list.scrollTop</code>.</p>
+      </section>
+
+      <section class="flow-card" id="d11">
+        <div class="flow-head"><span class="flow-num">11</span><h2>Alur Postman Collection 01→25</h2><span class="flow-tag">Testing</span></div>
+        <p class="flow-desc">Variabel diisi otomatis oleh test script, jadi request harus dijalankan berurutan. Request 13 butuh file thumbnail.</p>
+        <pre class="mermaid">
+flowchart TD
+  A["01–05 Register & login<br/>user_token · creator_token"] --> B["06–12 Cek me, katalog,<br/>RBAC Creator Studio"]
+  B --> C["13–15 CRUD + upload<br/>media_id · thumbnail_url"]
+  C --> D["16–19 Koleksi user<br/>tambah · duplikat 409 · hapus"]
+  D --> E["20–25 Akses user · hapus media<br/>logout · token lama 401"]
+        </pre>
+        <p class="flow-note"><b>Hasil terakhir:</b> 25/25 request PASS, 32/32 assertion PASS, via newman. PHPUnit: 8 test, 34 assertion PASS.</p>
+      </section>
+
+      <section class="flow-card" id="d12">
+        <div class="flow-head"><span class="flow-num">12</span><h2>Alur 45 Menit saat UAP</h2><span class="flow-tag">Timeline</span></div>
+        <p class="flow-desc">Prioritas: fitur challenge jalan end-to-end, ada request Postman untuk endpoint baru, README diperbarui, lalu push.</p>
+        <pre class="mermaid">
+flowchart TD
+  A["0–3 mnt · Baca challenge<br/>cut fitur + aturan bisnis"] --> B["3–8 mnt · Migration + Model + relasi"]
+  B --> C["8–15 mnt · FormRequest + Controller<br/>+ Resource + route"]
+  C --> D["15–22 mnt · Uji Postman<br/>+ request baru"]
+  D --> E["22–32 mnt · Frontend<br/>form/tombol + apiFetch + render"]
+  E --> F["32–38 mnt · Uji end-to-end<br/>200/201/401/403/409/422"]
+  F --> G["38–42 mnt · Update README pasca-UAP"]
+  G --> H["42–45 mnt · Commit + push<br/>cek route:list & console"]
+        </pre>
+        <p class="flow-note"><b>Rubrik:</b> Pemahaman 40% · Implementasi Challenge 40% · Integrasi Aplikasi 10% · Postman 10%.</p>
+      </section>
+
+      <section class="flow-card" id="d13">
+        <div class="flow-head"><span class="flow-num">13</span><h2>Pola Menambah Fitur Baru saat Challenge</h2><span class="flow-tag">Playbook</span></div>
+        <p class="flow-desc">Pola ini berlaku umum, misalnya challenge rating: migration → model → FormRequest → controller → Resource → route → Postman → frontend → uji → README.</p>
+        <pre class="mermaid">
+flowchart TD
+  Q["Paket soal UAP · kebutuhan + aturan bisnis"] --> A["1. Migration · tabel/kolom baru<br/>+ FK + unique"]
+  A --> B["2. Model · fillable, cast<br/>relasi ke User/Media"]
+  B --> C["3. FormRequest · aturan validasi + pesan"]
+  C --> D["4. Controller · user_id dari auth('api')->id()<br/>cek duplikat 409 · cek pemilik 403"]
+  D --> E["5. Resource · bentuk JSON konsisten"]
+  E --> F["6. Route · grup auth:api / role:creator"]
+  F --> G["7. Postman · request baru<br/>(sukses + gagal)"]
+  G --> H["8. Frontend · form/tombol<br/>+ apiFetch + error per field"]
+  H --> I["9. Uji end-to-end<br/>200/201/401/403/409/422"]
+  I --> J["10. README pasca-UAP + commit + push"]
+        </pre>
+        <p class="flow-note"><b>Ingat:</b> <code>user_id</code> selalu dari token (<code>auth('api')->id()</code>), jangan dari body request. Tambahkan request baru ke collection Postman — itu dinilai 10%.</p>
+      </section>
+    </div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>
+  (function () {
+    var cards = Array.prototype.slice.call(document.querySelectorAll('.flow-cards .flow-card'));
+    var links = Array.prototype.slice.call(document.querySelectorAll('.flow-toc a'));
+    var wrap = document.getElementById('flowWrap');
+    var tabs = cards.length > 1;
+
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        securityLevel: 'loose',
+        fontFamily: "'Inter Tight', 'Segoe UI', system-ui, sans-serif",
+        themeVariables: {
+          darkMode: true, background: '#0e0e12',
+          primaryColor: '#15161f', primaryTextColor: '#ecece8', primaryBorderColor: '#3a5cff',
+          lineColor: '#8b90a3', secondaryColor: '#171a2b', secondaryTextColor: '#ecece8',
+          secondaryBorderColor: '#3a5cff', tertiaryColor: '#101013', tertiaryTextColor: '#ecece8',
+          tertiaryBorderColor: '#2a2a33', textColor: '#ecece8', mainBkg: '#15161f',
+          nodeBorder: '#3a5cff', clusterBkg: '#0b0b0f', clusterBorder: '#2a2a33',
+          edgeLabelBackground: '#0e0e12', titleColor: '#ecece8', fontSize: '15px',
+          actorBkg: '#15161f', actorBorder: '#3a5cff', actorTextColor: '#ecece8',
+          actorLineColor: '#8b90a3', signalColor: '#aab0c5', signalTextColor: '#ecece8',
+          labelBoxBkgColor: '#15161f', labelBoxBorderColor: '#3a5cff', labelTextColor: '#ecece8',
+          loopTextColor: '#ecece8', noteBkgColor: '#171a2b', noteBorderColor: '#3a5cff',
+          noteTextColor: '#ecece8', activationBkgColor: '#171a2b', activationBorderColor: '#3a5cff'
+        },
+        flowchart: { curve: 'basis', htmlLabels: true, padding: 10, nodeSpacing: 28, rankSpacing: 38, useMaxWidth: true },
+        sequence: { useMaxWidth: true, mirrorActors: false, showSequenceNumbers: false },
+        er: { useMaxWidth: true }
+      });
+    }
+
+    function renderCard(card) {
+      if (card.dataset.rendered === '1') return;
+      card.dataset.rendered = '1';
+      var pre = card.querySelector('pre.mermaid');
+      if (pre && window.mermaid) {
+        try { mermaid.run({ nodes: [pre], suppressErrors: true }); } catch (e) { console.error(e); }
+      }
+    }
+
+    function addNav(card) {
+      var nav = document.createElement('div');
+      nav.className = 'flow-nav';
+      var prev = document.createElement('button');
+      var next = document.createElement('button');
+      prev.type = 'button'; next.type = 'button';
+      prev.textContent = '← Sebelumnya';
+      next.textContent = 'Berikutnya →';
+      prev.addEventListener('click', function () { step(currentIndex() - 1); });
+      next.addEventListener('click', function () { step(currentIndex() + 1); });
+      nav.appendChild(prev); nav.appendChild(next);
+      card.appendChild(nav);
+    }
+    cards.forEach(addNav);
+
+    function currentIndex() {
+      for (var i = 0; i < cards.length; i++) if (cards[i].classList.contains('is-current')) return i;
+      return 0;
+    }
+    function show(id, scroll) {
+      var target = document.getElementById(id);
+      if (!target || !tabs) return;
+      cards.forEach(function (c) { c.classList.toggle('is-current', c === target); });
+      links.forEach(function (a) {
+        var active = a.getAttribute('href') === '#' + id;
+        a.classList.toggle('is-active', active);
+        if (active) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+      });
+      var p = cards[currentIndex()].querySelectorAll('.flow-nav button');
+      if (p[0]) p[0].disabled = currentIndex() === 0;
+      if (p[1]) p[1].disabled = currentIndex() === cards.length - 1;
+      renderCard(target);
+      if (scroll) {
+        var top = wrap.getBoundingClientRect().top + window.scrollY;
+        window.scrollTo(0, Math.max(0, top - 8));
+      }
+    }
+    function step(i) {
+      var idx = Math.max(0, Math.min(cards.length - 1, i));
+      show(cards[idx].id, true);
+    }
+
+    links.forEach(function (a) {
+      a.addEventListener('click', function (e) {
+        if (!tabs) return;
+        e.preventDefault();
+        show(a.getAttribute('href').slice(1), true);
+      });
+    });
+
+    if (tabs) {
+      wrap.classList.add('flow-tabs');
+      var initial = (location.hash || '').slice(1);
+      show(document.getElementById(initial) ? initial : cards[0].id, false);
+    } else {
+      cards.forEach(renderCard);
+    }
+  })();
+</script>
+</body>
+</html>
